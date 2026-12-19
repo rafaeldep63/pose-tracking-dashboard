@@ -2,8 +2,10 @@ import os
 import tempfile
 
 import cv2 as cv
+import analise
 import numpy as np
 import streamlit as st
+import analise
 from mediapipe.tasks.python.core import base_options
 from mediapipe.tasks.python.vision import (
     PoseLandmarker,
@@ -110,19 +112,15 @@ if video_file is not None:
                         contador += 1
 
                 elif exercicio == 'Flexão de Braço':
-                    # média do ângulo dos dois braços (ombro-cotovelo-punho)
-                    angulo = (
-                        calcular_angulo(pontos_corpo[11], pontos_corpo[13], pontos_corpo[15])
-                        + calcular_angulo(pontos_corpo[12], pontos_corpo[14], pontos_corpo[16])
-                    ) / 2
-                    print(f'ângulo flexão: {int(angulo)}°')
-
-                    if angulo > 110:  # braços estendidos
-                        estagio = 'baixo'
-
-                    if angulo < 40 and estagio == 'baixo':  # braços flexionados
-                        estagio = 'cima'
+                    # Usa a função da biblioteca analise para detecção
+                    novo_estagio = analise.flexao(pontos_corpo)
+                    
+                    # Detecta transição de cima -> baixo = uma repetição completada
+                    if novo_estagio == 'baixo' and estagio == 'cima':
                         contador += 1
+                    
+                    estagio = novo_estagio
+
 
                 for pose_landmarks in results.pose_landmarks:
                     drawing_utils.draw_landmarks(
