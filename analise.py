@@ -53,3 +53,96 @@ def flexao(landmarks):
     elif ang_total < 40:
         return 'baixo'  # braços flexionados
     return 'transicao'   
+
+def agachamento(landmarks):
+    """Retorna 'baixo', 'cima' ou 'transicao'.
+    
+    Usa a proporção da altura do quadril (hip_rel) - MÉTODO ACADÊMICO.
+    Mais confiável que ângulos - funciona com qualquer tipo de treino.
+    'cima' = em pé | 'baixo' = agachado
+    """
+    # Shoulder = ombro (11 esq, 12 dir)
+    shoulder_esq_y = landmarks[11].y
+    shoulder_dir_y = landmarks[12].y
+    shoulder_y = max(shoulder_esq_y, shoulder_dir_y)
+    
+    # Hip = quadril (23 esq, 24 dir)
+    hip_esq_y = landmarks[23].y
+    hip_dir_y = landmarks[24].y
+    hip_y = max(hip_esq_y, hip_dir_y)
+    
+    # Ankle = tornozelo (27 esq, 28 dir)
+    ankle_esq_y = landmarks[27].y
+    ankle_dir_y = landmarks[28].y
+    ankle_y = max(ankle_esq_y, ankle_dir_y)
+    
+    # Calcular hip_rel (proporção da altura)
+    # Quanto maior hip_rel, mais o cara tá em cima
+    hip_rel = (hip_y - shoulder_y) / (ankle_y - shoulder_y)
+    
+    # Thresholds baseados em estudos (ajustáveis)
+    # 0.05 = margem de segurança
+    if hip_rel > 0.50:  # acima do threshold de cima
+        return 'cima'
+    elif hip_rel < 0.40:  # abaixo do threshold de baixo
+        return 'baixo'
+    else:
+        return 'transicao'  # entre em pé e agachado
+
+def tricips_frances(landmarks):
+    """Retorna 'baixo', 'cima' ou 'transicao' baseado no ângulo do braço direito.
+    
+    Usa o ângulo formado pelo ombro, cotovelo e punho.
+    'cima' = braços estendidos (posição inicial)
+    'baixo' = braços flexionados (flexão completa)
+    """
+    ombro_dir = landmarks[12]
+    cotovelo_dir = landmarks[14]
+    punho_dir = landmarks[16]
+    ang_dir = angulo(
+        (ombro_dir.x, ombro_dir.y),
+        (cotovelo_dir.x, cotovelo_dir.y),
+        (punho_dir.x, punho_dir.y)
+    )
+    
+    if ang_dir > 160:
+        return 'cima'  # braços estendidos
+    elif ang_dir < 90:
+        return 'baixo'  # braços flexionados
+    return 'transicao'
+
+def rosca_direta(landmarks):
+    """Retorna 'baixo', 'cima' ou 'transicao' baseado no ângulo dos braços.
+    
+    Usa a média dos ângulos dos dois braços (ombro-cotovelo-punho).
+    'cima' = braços estendidos (posição inicial)
+    'baixo' = braços flexionados (flexão completa)
+    """
+    # Ângulo do braço esquerdo (ombro-cotovelo-punho)
+    ombro_esq = landmarks[11]
+    cotovelo_esq = landmarks[13]
+    punho_esq = landmarks[15]
+    ang_esq = angulo(
+        (ombro_esq.x, ombro_esq.y),
+        (cotovelo_esq.x, cotovelo_esq.y),
+        (punho_esq.x, punho_esq.y)
+    )
+    
+    # Ângulo do braço direito (ombro-cotovelo-punho)
+    ombro_dir = landmarks[12]
+    cotovelo_dir = landmarks[14]
+    punho_dir = landmarks[16]
+    ang_dir = angulo(
+        (ombro_dir.x, ombro_dir.y),
+        (cotovelo_dir.x, cotovelo_dir.y),
+        (punho_dir.x, punho_dir.y)
+    )
+    
+    # Média dos dois ângulos
+    ang_total = (ang_esq + ang_dir) / 2
+    
+    if ang_total > 110:
+        return 'cima'  # braços estendidos
+    elif ang_total < 30:
+        return 'baixo'  # braços flexionados
+    return 'transicao'

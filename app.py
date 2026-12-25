@@ -2,7 +2,6 @@ import os
 import tempfile
 
 import cv2 as cv
-import analise
 import numpy as np
 import streamlit as st
 import analise
@@ -47,9 +46,10 @@ with col2:
     st.header('Contador de Repetições')
     st.write('O contador de repetições é atualizado em tempo real com base nos movimentos detectados. Ele conta as repetições dos exercícios com base nos ângulos das articulações e na posição do corpo.')
     placeholder_contador = st.empty()
+    placeholder_estagio = st.empty()
 
 video_file = st.sidebar.file_uploader('Carregue um vídeo do seu treino', type=['mp4', 'avi', 'mov'])
-exercicio = st.sidebar.selectbox('Selecione o exercício:', ['Rosca Direta', 'Agachamento', 'Flexão de Braço'])
+exercicio = st.sidebar.selectbox('Selecione o exercício:', ['Rosca Direta', 'Agachamento', 'Flexão de Braço', 'tricips francês'])
 st.sidebar.write(f'Modo {exercicio} ativo')
 
 if video_file is not None:
@@ -68,8 +68,9 @@ if video_file is not None:
 
     cap = cv.VideoCapture(video_path)
     contador = 0
-    estagio = None
-
+    estagio = 'cima'  # Estado inicial: em pé
+    frames_no_estagio = 0  # Contador de frames no estado atual
+    primeiro_frame = True  # Flag para indicar se é o primeiro frame
     try:
         while cap.isOpened():
             ret, frame = cap.read()
@@ -85,42 +86,83 @@ if video_file is not None:
                 pontos_corpo = results.pose_landmarks[0]
 
                 if exercicio == 'Rosca Direta':
-                    # média do ângulo dos dois braços (ombro-cotovelo-punho)
-                    angulo = (
-                        calcular_angulo(pontos_corpo[11], pontos_corpo[13], pontos_corpo[15])
-                        + calcular_angulo(pontos_corpo[12], pontos_corpo[14], pontos_corpo[16])
-                    ) / 2
-                    print(f'ângulo rosca: {int(angulo)}°')
+                    novo_estagio = analise.rosca_direta(pontos_corpo)
 
-                    if angulo > 110:  # braços estendidos
-                        estagio = 'cima'
+                    # No primeiro frame, inicializar o estado
+                    if primeiro_frame:
+                        estagio = novo_estagio if novo_estagio in ['cima', 'baixo'] else 'baixo'
+                        primeiro_frame = False
 
-                    if angulo < 30 and estagio == 'cima':  # braços flexionados
+                    # Contar repetição completa: de baixo de volta para cima
+                    if novo_estagio == 'cima' and estagio == 'baixo':
                         contador += 1
-                        estagio = 'baixo'
+
+                    # Atualizar estado apenas quando não houver transição
+                    if novo_estagio in ['cima', 'baixo']:
+                        if estagio != novo_estagio:
+                            estagio = novo_estagio
+                            frames_no_estagio = 0
+                        else:
+                            frames_no_estagio += 1
+                        
 
                 elif exercicio == 'Agachamento':
-                    # ângulo do joelho esquerdo (quadril-joelho-tornozelo)
-                    angulo = calcular_angulo(pontos_corpo[23], pontos_corpo[25], pontos_corpo[27])
-                    print(f'ângulo agachamento: {int(angulo)}°')
+                    novo_estagio = analise.agachamento(pontos_corpo)
 
-                    if angulo > 160:  # em pé
-                        estagio = 'cima'
+                    # No primeiro frame, inicializar o estado
+                    if primeiro_frame:
+                        estagio = novo_estagio if novo_estagio in ['cima', 'baixo'] else 'cima'
+                        primeiro_frame = False
 
-                    if angulo < 90 and estagio == 'cima':  # agachado
-                        estagio = 'baixo'
+                    # LÓGICA DE HISTERESE: só conta quando complete ciclo
+                    # Contar apenas baixo -> cima (repetição completa)
+                    if novo_estagio == 'cima' and estagio == 'baixo':
                         contador += 1
 
+                    # Atualizar estado apenas quando houver um valor válido (não transicao)
+                    if novo_estagio in ['cima', 'baixo']:
+                        estagio = novo_estagio
+                        frames_no_estagio += 1
+
                 elif exercicio == 'Flexão de Braço':
-                    # Usa a função da biblioteca analise para detecção
                     novo_estagio = analise.flexao(pontos_corpo)
-                    
+
+                    # No primeiro frame, inicializar o estado
+                    if primeiro_frame:
+                        estagio = novo_estagio if novo_estagio in ['cima', 'baixo'] else 'baixo'
+                        primeiro_frame = False
+
                     # Detecta transição de cima -> baixo = uma repetição completada
                     if novo_estagio == 'baixo' and estagio == 'cima':
                         contador += 1
-                    
-                    estagio = novo_estagio
 
+                    # Atualizar estado apenas quando não houver transição
+                    if novo_estagio in ['cima', 'baixo']:
+                        if estagio != novo_estagio:
+                            estagio = novo_estagio
+                            frames_no_estagio = 0
+                        else:
+                            frames_no_estagio += 1
+
+                elif exercicio == 'tricips francês':
+                    novo_estagio = analise.tricips_frances(pontos_corpo)
+
+                    # No primeiro frame, inicializar o estado
+                    if primeiro_frame:
+                        estagio = novo_estagio if novo_estagio in ['cima', 'baixo'] else 'baixo'
+                        primeiro_frame = False
+
+                    # Detecta transição de cima -> baixo = uma repetição completada
+                    if novo_estagio == 'baixo' and estagio == 'cima':
+                        contador += 1
+
+                    # Atualizar estado apenas quando não houver transição
+                    if novo_estagio in ['cima', 'baixo']:
+                        if estagio != novo_estagio:
+                            estagio = novo_estagio
+                            frames_no_estagio = 0
+                        else:
+                            frames_no_estagio += 1
 
                 for pose_landmarks in results.pose_landmarks:
                     drawing_utils.draw_landmarks(
@@ -133,6 +175,7 @@ if video_file is not None:
 
             placeholder_video.image(cv.cvtColor(frame, cv.COLOR_BGR2RGB), channels='RGB')
             placeholder_contador.metric(label='Repetições', value=contador)
+            placeholder_estagio.caption(f'Posição atual: **{estagio.upper()}** | (cima = em pé, baixo = agachado)')
     finally:
         cap.release()
         pose_landmarker.close()
