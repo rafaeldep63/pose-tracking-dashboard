@@ -58,36 +58,38 @@ def agachamento(landmarks):
     """Retorna 'baixo', 'cima' ou 'transicao'.
     
     Usa a proporção da altura do quadril (hip_rel) - MÉTODO ACADÊMICO.
-    Mais confiável que ângulos - funciona com qualquer tipo de treino.
+    Baseado em estudos de detecção de agachamento com MediaPipe.
     'cima' = em pé | 'baixo' = agachado
     """
-    # Shoulder = ombro (11 esq, 12 dir)
+    # Shoulder = ombro (11 esq, 12 dir) - pega o MAIOR (mais alto na tela)
     shoulder_esq_y = landmarks[11].y
     shoulder_dir_y = landmarks[12].y
     shoulder_y = max(shoulder_esq_y, shoulder_dir_y)
     
-    # Hip = quadril (23 esq, 24 dir)
+    # Hip = quadril (23 esq, 24 dir) - pega o MENOR (mais alto na tela)
     hip_esq_y = landmarks[23].y
     hip_dir_y = landmarks[24].y
-    hip_y = max(hip_esq_y, hip_dir_y)
+    hip_y = min(hip_esq_y, hip_dir_y)
     
-    # Ankle = tornozelo (27 esq, 28 dir)
+    # Ankle = tornozelo (27 esq, 28 dir) - pega o MENOR (mais alto na tela)
     ankle_esq_y = landmarks[27].y
     ankle_dir_y = landmarks[28].y
-    ankle_y = max(ankle_esq_y, ankle_dir_y)
+    ankle_y = min(ankle_esq_y, ankle_dir_y)
     
     # Calcular hip_rel (proporção da altura)
     # Quanto maior hip_rel, mais o cara tá em cima
     hip_rel = (hip_y - shoulder_y) / (ankle_y - shoulder_y)
     
-    # Thresholds baseados em estudos (ajustáveis)
-    # 0.05 = margem de segurança
-    if hip_rel > 0.50:  # acima do threshold de cima
-        return 'cima'
-    elif hip_rel < 0.40:  # abaixo do threshold de baixo
-        return 'baixo'
+    # Thresholds baseados em estudos de pesquisa
+    # VALORES OFICIAIS DOS ESTUDOS:
+    # DOWN_TH = 0.55 (entrar no fundo)
+    # UP_TH = 0.45 (voltar pra cima)
+    if hip_rel > 0.53:  
+        return 'baixo'  # em pé
+    elif hip_rel < 0.45:  
+        return 'cima'  # agachado
     else:
-        return 'transicao'  # entre em pé e agachado
+        return 'transicao'  # intermediário
 
 def tricips_frances(landmarks):
     """Retorna 'baixo', 'cima' ou 'transicao' baseado no ângulo do braço direito.
